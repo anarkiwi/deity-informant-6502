@@ -255,8 +255,13 @@ fn effects(site: &[u8], data: &[u8]) -> PyResult<Vec<u8>> {
     serde_json::to_vec(&ins).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
+mod execution;
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let execution = PyModule::new(m.py(), "_execution")?;
+    execution::register(&execution)?;
+    m.add_submodule(&execution)?;
     m.add_function(wrap_pyfunction!(lift, m)?)?;
     m.add_function(wrap_pyfunction!(effects, m)?)?;
     m.add_function(wrap_pyfunction!(tables::sem, m)?)?;

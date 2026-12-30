@@ -7,3 +7,11 @@ Josh Bailey and cloudchaymber contributors, Apache License 2.0.
 
 This distribution reorganizes the CPU implementation into one crate, shares
 operation types with deity-informant-ir and omits whole-program analysis.
+
+The VM, arithmetic and SLEIGH modules and their tests are adapted from
+cloudchaymber at the revision above. Native execution, orbit, certification,
+taint and driver bindings and tests are adapted from crates/awhbitahl-core
+and crates/awhbitahl-py at a463ff9620d947e5aee05ba4c0f0d7573a88e2ca.
+https://github.com/anarkiwi/awhbitahl
+Josh Bailey and contributors, Apache License 2.0.
+The execution adapter consumes this crate's semantics and Jennings v0.58.0.

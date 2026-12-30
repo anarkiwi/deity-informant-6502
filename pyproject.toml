@@ -4,17 +4,17 @@ build-backend = "maturin"
 
 [project]
 name = "deity-informant-6502"
-version = "0.1.0"
+version = "0.2.0"
 description = "NMOS 6502 and 6510 instruction effects, templates and reference execution"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 classifiers = ["Operating System :: POSIX :: Linux", "Programming Language :: Rust"]
-dependencies = ["msgspec>=0.19", "deity-informant-ir==0.1.0"]
+dependencies = ["numpy", "msgspec>=0.19", "deity-informant-ir==0.1.0"]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "black", "pylint", "maturin>=1.9,<2", "pysayme>=0.17", "tqdm"]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "black", "pylint", "maturin>=1.9,<2", "pysayme>=0.17", "tqdm", "pypcode"]
 
 [project.urls]
 Repository = "https://github.com/anarkiwi/deity-informant-6502"

@@ -4,9 +4,11 @@ version = 4
 
 [[package]]
 name = "deity-informant-6502"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "deity-informant-ir",
+ "jennings-core",
+ "jennings-machine",
  "pyo3",
  "serde_json",
 ]
@@ -31,6 +33,20 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jennings-core"
+version = "0.58.0"
+source = "git+https://github.com/anarkiwi/jennings?tag=v0.58.0#21054535ea468caff209be2345346e18d5b5b754"
+
+[[package]]
+name = "jennings-machine"
+version = "0.58.0"
+source = "git+https://github.com/anarkiwi/jennings?tag=v0.58.0#21054535ea468caff209be2345346e18d5b5b754"
+dependencies = [
+ "jennings-core",
+ "pyo3",
+]
 
 [[package]]
 name = "libc"

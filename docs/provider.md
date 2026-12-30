@@ -32,3 +32,7 @@ Each instruction ends in a transfer. BRANCH and CBRANCH carry the destination in
 Access records are ordered potential sites. Fetches attach to the first operation and use their own ordinals. The predicate of a discarded LOAD determines whether a conditional dummy read occurs. Preserve dummy writes even when the final value matches another store. Pointer bytes have separate identities. An effective address is the first operand of its data operation. Base and index describe a decomposition where available. Zero-page and stack offsets wrap within their page. Absolute indexing wraps in the full address space. The indirect jump's high-byte read wraps within the pointer page.
 
 Use `step_accesses` for ordered data addresses and write flags with flat memory. Rust buses can record values and fetches as well. The IR describes the default fetch order. Bus implementations can override fetch scheduling through `Bus::lead`. The reference model follows the source templates' undocumented-opcode conventions, including the ANE/LXA constant. Agreement with this model does not establish timing or electrical behavior for every physical chip.
+
+## Execution services
+
+The optional Rust feature `execution` enables the native Jennings runner, transition kernels, orbit checks and access tracing. Python wheels include the native bindings under `deity_informant_6502._execution`. The decoder needs no Python Jennings installation. The `vm` module implements the P-Code VM, and `sleigh` builds the language specification using Ghidra or pypcode.
