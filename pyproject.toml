@@ -1,0 +1,76 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "deity-informant-6502"
+version = "0.1.0"
+description = "NMOS 6502 and 6510 instruction effects, templates and reference execution"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+classifiers = ["Operating System :: POSIX :: Linux", "Programming Language :: Rust"]
+dependencies = ["msgspec>=0.19", "deity-informant-ir==0.1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "black", "pylint", "maturin>=1.9,<2", "pysayme>=0.17", "tqdm"]
+
+[project.urls]
+Repository = "https://github.com/anarkiwi/deity-informant-6502"
+
+[tool.maturin]
+module-name = "deity_informant_6502._native"
+python-source = "."
+features = ["python", "pyo3/extension-module"]
+include = [{path = "tools/*.py", format = "sdist"}, {path = "tests/*.py", format = "sdist"}]
+[tool.pytest.ini_options]
+pythonpath = ["tools"]
+timeout = 60
+timeout_method = "thread"
+
+[tool.coverage.run]
+source = ["deity_informant_6502"]
+
+[tool.black]
+line-length = 100
+
+[tool.pylint.main]
+extension-pkg-allow-list = ["deity_informant_6502._native"]
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint."messages control"]
+disable = [
+    "missing-module-docstring",
+    "missing-class-docstring",
+    "missing-function-docstring",
+    "too-few-public-methods",
+    "too-many-locals",
+    "too-many-branches",
+    "too-many-statements",
+    "too-many-return-statements",
+    "invalid-name",
+    "consider-using-f-string",
+    "too-many-instance-attributes",
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-lines",
+    "too-many-public-methods",
+    "protected-access",
+    "unused-argument",
+    "duplicate-code",
+]
+
+# Code here must not duplicate code its dependencies already export (pysayme).
+[tool.pysayme]
+roots = ["deity_informant_6502", "tests", "tools"]
+behaviour = true
+strict-roots = true
+strict-reasons = true
+vectorize = true
+
+[tool.pysayme.allow]
+"tools/lifter.py:_sbc_decimal -> tools/lifter.py:_adc_decimal" = "decimal SBC and ADC emit different P-Code (borrows against carries); their op sequences are the generated templates"
+"tools/lifter.py:_asl -> tools/lifter.py:_rol" = "ROL reads the old carry before ASL's carry update; the op sequences are the generated templates"
