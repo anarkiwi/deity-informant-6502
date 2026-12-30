@@ -1,0 +1,9 @@
+Deity Informant 6502
+
+NMOS opcode data, P-Code generator, reference interpreter, dependency rules,
+bindings and tests adapted from cloudchaymber at ff8ab7a3dfc23bf61ca68920e889735657150ef2.
+https://github.com/anarkiwi/cloudchaymber
+Josh Bailey and cloudchaymber contributors, Apache License 2.0.
+
+This distribution reorganizes the CPU implementation into one crate, shares
+operation types with deity-informant-ir and omits whole-program analysis.
