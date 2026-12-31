@@ -266,3 +266,17 @@ fn roles_name_value_classes() {
         Some(deity_informant_6502::sem::Stack::Push)
     );
 }
+
+#[test]
+fn template_bus_roles_survive_operand_binding() {
+    use deity_informant_6502::{instantiate_bytes, sem::bus_slots};
+
+    for opcode in 0..=255 {
+        let mut ops = Vec::new();
+        for (lo, hi) in [(0, 0), (255, 255), (1, 0x80)] {
+            ops.clear();
+            instantiate_bytes(0xffff, opcode, lo, hi, &mut ops);
+            assert_eq!(bus_slots(opcode), bus_only(&ops), "{opcode:02x}");
+        }
+    }
+}

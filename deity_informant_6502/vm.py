@@ -9,6 +9,7 @@ interrupt-driven cadence as a 6510 would.
 
 from __future__ import annotations
 
+from .call_layout import BRK_VECTOR, DUMMY_RETURN, INITIAL, RETURN_BIAS
 from .isa import MODE_TOKEN, OPCODES, bus_only, lift, pack_status, template, unpack_status
 
 __all__ = [
@@ -85,8 +86,7 @@ class PcodeVM:
 
     def __init__(self, mem_bytes):
         self.mem = bytearray(mem_bytes)
-        self.reg = [0] * 16
-        self.reg[3] = 0xFF
+        self.reg = list(INITIAL)
         self.uniq = {}
         self.cycles = 0
         # Whether the VM makes an instruction's dummy bus accesses (throw-away reads, RMW write).
@@ -191,7 +191,7 @@ class PcodeVM:
             hi = self._rd((ptr & 0xFF00) | ((ptr + 1) & 0xFF), 1)
             return lo | (hi << 8)
         if t == "jsr":
-            ret = (pc + rec["len"] - 1) & 0xFFFF
+            ret = (pc + rec["len"] - RETURN_BIAS) & 0xFFFF
             self._push(ret >> 8)
             self._push(ret)
             return ctrl[1]
@@ -199,7 +199,7 @@ class PcodeVM:
             lo, hi = self._pull(), self._pull()
             if self.dummies:
                 self._rd((hi << 8) | lo, 1)
-            return ((hi << 8) | lo) + 1 & 0xFFFF
+            return ((hi << 8) | lo) + RETURN_BIAS & 0xFFFF
         if t == "rti":
             self._set_flags(self._pull())
             lo, hi = self._pull(), self._pull()
@@ -238,8 +238,9 @@ _GUARD = 8_000_000
 def run_sub(vm, pc, cache, lifter):
     """Run a subroutine to its balancing RTS (dummy-return convention)."""
     start = vm.reg[3]
-    vm._push(0x00)
-    vm._push(0x01)
+    saved = DUMMY_RETURN - RETURN_BIAS
+    vm._push(saved >> 8)
+    vm._push(saved & 0xFF)
     return _run_out(vm, pc, start, cache, lifter, "subroutine")
 
 
@@ -349,7 +350,7 @@ class PcodeMPU:
 
     RESET = 0xFFFC
     NMI = 0xFFFA
-    IRQ = 0xFFFE
+    IRQ = BRK_VECTOR.start
 
     NEGATIVE = 128
     OVERFLOW = 64

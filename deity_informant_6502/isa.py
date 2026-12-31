@@ -10,6 +10,10 @@ from functools import lru_cache
 from typing import NamedTuple
 
 from .opcodes import (
+    Addressing,
+    addressing,
+    pointer_pair,
+    stack_addresses,
     CYCLES,
     EXTRA,
     ILLEGAL_OPCODES,
@@ -37,6 +41,11 @@ from .opcodes import (
 )
 
 __all__ = [
+    "Addressing",
+    "addressing",
+    "pointer_pair",
+    "stack_addresses",
+    "bus_roles",
     "CYCLES",
     "EXTRA",
     "ILLEGAL_OPCODES",
@@ -284,3 +293,18 @@ def derive_template(op, lifter):
 def template(op):
     """``op``'s :class:`Template` (:func:`derive_template`) from :func:`lift`."""
     return derive_template(op, lift)
+
+
+@lru_cache(maxsize=512)
+def bus_roles(opcode, direction):
+    """Roles of the template's reads or writes, before transfer and fetch expansion.
+
+    ``bus`` denotes a dummy cycle and ``data`` a value transfer, including pointers
+    and stack bytes. An opcode can have both roles in the same direction.
+    """
+    kind = {"read": "LOAD", "write": "STORE"}[direction]
+    ops = template(opcode).ops
+    dummy = bus_only(ops)
+    return frozenset(
+        "bus" if i in dummy else "data" for i, (mn, _, _) in enumerate(ops) if mn == kind
+    )

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "deity-informant-6502"
-version = "0.2.0"
+version = "0.2.1"
 description = "NMOS 6502 and 6510 instruction effects, templates and reference execution"
 readme = "README.md"
 requires-python = ">=3.12"

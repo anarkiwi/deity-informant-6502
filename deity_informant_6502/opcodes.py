@@ -1,6 +1,15 @@
 """6502/6510 opcodes, addressing, cycle tables and classification helpers."""
 
+from functools import cache
+from typing import NamedTuple
+
 __all__ = [
+    "Addressing",
+    "BRK_VECTOR",
+    "STACK",
+    "addressing",
+    "pointer_pair",
+    "stack_addresses",
     "CYCLES",
     "EXTRA",
     "ILLEGAL_OPCODES",
@@ -898,24 +907,90 @@ def s8(value):
     return value - 0x100 if value & 0x80 else value
 
 
+STACK = range(0x100, 0x200)
+BRK_VECTOR = range(0xFFFE, 0x10000)
+
 #: Page-1 bytes pushed (> 0) or pulled (< 0) by the stack instructions.
 _STACK = {"PHA": 1, "PHP": 1, "JSR": 2, "BRK": 3, "PLA": -1, "PLP": -1, "RTS": -2, "RTI": -3}
 _SH = frozenset(("SHA", "SHX", "SHY", "TAS"))
 
 
+class Addressing(NamedTuple):
+    """Data address and ordered trace slots, excluding fetches, stack and dummy cycles.
+
+    ``indirect`` names pre- or post-indexing of a data pointer. For unstable stores
+    ``index`` is the nominal index; use :func:`addresses` for the final address.
+    ``stack`` counts bytes pushed (positive) or pulled (negative).
+    """
+
+    mode: str
+    index: int | None
+    pointer_index: int | None
+    modulus: int
+    direct: bool
+    absolute: bool
+    indirect: str | None
+    jump_pointer: bool
+    immediate: bool
+    relative: bool
+    stack: int
+    wild: bool
+    slots: tuple[str, ...]
+
+
+@cache
+def addressing(opcode):
+    """Addressing facts shared by every operand binding of ``opcode``."""
+    mn, md = OPCODES[opcode]
+    data = md in MEM_MODES and mn not in ("JMP", "JSR")
+    indirect = {"indx": "pre", "indy": "post"}.get(md)
+    slots = ("pointer-low", "pointer-high") if indirect else ()
+    if data:
+        slots += ("data",) * (2 if is_rmw(opcode) else 1)
+    return Addressing(
+        mode=md,
+        index=INDEX_REG.get(md),
+        pointer_index=1 if md == "indx" else None,
+        modulus=256 if md.startswith("zp") else 65536,
+        direct=data and md in ("zp", "abs"),
+        absolute=data and md.startswith("abs"),
+        indirect=indirect,
+        jump_pointer=md == "ind",
+        immediate=md == "imm",
+        relative=md == "rel",
+        stack=_STACK.get(mn, 0),
+        wild=mn in _SH,
+        slots=slots,
+    )
+
+
+def stack_addresses(opcode, sp):
+    """Addresses in stack transfer order, wrapping within page one."""
+    n = addressing(opcode).stack
+    sp = int(sp)
+    return [STACK[(sp - k if n > 0 else sp + 1 + k) & 0xFF] for k in range(abs(n))]
+
+
+def pointer_pair(opcode, b1, b2=0, x=0):
+    """Pointer byte addresses for the given operands, wrapping in the low byte's page."""
+    form = addressing(opcode)
+    if form.indirect:
+        low = (int(b1) + (int(x) if form.pointer_index is not None else 0)) & 0xFF
+    elif form.jump_pointer:
+        low = int(b1) | int(b2) << 8
+    else:
+        return None
+    return low, (low & 0xFF00) | ((low + 1) & 0xFF)
+
+
 def pointer_bytes(mem, pc, x=0):
-    """``(lo, hi)`` addresses of the pointer the instruction at ``pc`` reads, else None:
-    ``(zp,X)`` (``x`` its X) and ``(zp),Y`` a page-zero pair wrapping at ``$FF``, ``JMP
-    (ind)`` a pair that stays in the pointer's page (``JMP ($xxFF)`` reads ``$xx00``)."""
-    md = OPCODES[int(mem[pc])][1]
-    b1 = int(mem[(pc + 1) & 0xFFFF])
-    if md in ("indx", "indy"):
-        p = (b1 + (x if md == "indx" else 0)) & 0xFF
-        return p, (p + 1) & 0xFF
-    if md == "ind":
-        w = b1 | int(mem[(pc + 2) & 0xFFFF]) << 8
-        return w, (w & 0xFF00) | ((w + 1) & 0xFF)
-    return None
+    """Addresses of the pointer read by ``(zp,X)``, ``(zp),Y`` or ``JMP (ind)``, else None."""
+    op = int(mem[pc])
+    form = addressing(op)
+    if not (form.indirect or form.jump_pointer):
+        return None
+    b2 = mem[(pc + 2) & 0xFFFF] if form.jump_pointer else 0
+    return pointer_pair(op, mem[(pc + 1) & 0xFFFF], b2, x)
 
 
 def addresses(mem, pc, x, y, sp, a=None):
@@ -928,31 +1003,31 @@ def addresses(mem, pc, x, y, sp, a=None):
     ``RTI`` 3), wrapping in page 1. On a page cross ``SHA``/``SHX``/``SHY``/``TAS`` store to
     the address whose high byte is the stored ``reg & (H + 1)`` (``H`` the base's high byte);
     ``SHA``/``TAS`` then need ``a``."""
-    mn, md = OPCODES[int(mem[pc])]
+    op = int(mem[pc])
+    mn = mnemonic(op)
+    form = addressing(op)
     ptr = pointer_bytes(mem, pc, x)
     data = []
-    if md in MEM_MODES and mn not in ("JMP", "JSR"):
-        index = (0, x, y)[INDEX_REG.get(md, 0)]
+    if form.slots:
+        index = (0, x, y)[form.index or 0]
         b1 = int(mem[(pc + 1) & 0xFFFF])
         if ptr is not None:
             base = int(mem[ptr[0]]) | int(mem[ptr[1]]) << 8
-        elif md[:3] == "abs":
+        elif form.absolute:
             base = b1 | int(mem[(pc + 2) & 0xFFFF]) << 8
         else:
             base = b1
-        ea = (base + index) & (0xFF if md[:2] == "zp" else 0xFFFF)
-        if mn in _SH and (ea ^ base) & 0xFF00:
+        ea = (base + index) & (form.modulus - 1)
+        if form.wild and (ea ^ base) & 0xFF00:
             if mn in ("SHA", "TAS") and a is None:
                 raise ValueError("%s crossing a page needs A" % mn)
             reg = {"SHX": x, "SHY": y}.get(mn, (a or 0) & x)
             ea = (reg & ((base >> 8) + 1) & 0xFF) << 8 | ea & 0xFF
         data = [ea]
-    n = _STACK.get(mn, 0)
-    stack = [0x100 | ((sp - k if n > 0 else sp + 1 + k) & 0xFF) for k in range(abs(n))]
     return {
         "data": data,
-        "ptr": [0xFFFE, 0xFFFF] if mn == "BRK" else list(ptr or ()),
-        "stack": stack,
+        "ptr": list(BRK_VECTOR) if mn == "BRK" else list(ptr or ()),
+        "stack": stack_addresses(op, sp),
     }
 
 

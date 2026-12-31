@@ -257,6 +257,12 @@ pub fn bus_only(ops: &[Op]) -> Vec<bool> {
         .collect()
 }
 
+/// Bus-only flags in template operation order, invariant under operand binding.
+pub fn bus_slots(opcode: u8) -> &'static [bool] {
+    static SLOTS: [OnceLock<Vec<bool>>; 256] = [const { OnceLock::new() }; 256];
+    SLOTS[opcode as usize].get_or_init(|| bus_only(Template::of(opcode).ops()))
+}
+
 fn kind(c: CtrlKind) -> Kind {
     match c {
         CtrlKind::Next => Kind::Next,
@@ -282,9 +288,8 @@ struct Flow {
     accesses: Vec<Access>,
 }
 
-fn flow(t: &Template, addressed: bool) -> Flow {
+fn flow(t: &Template, dummy: &[bool], addressed: bool) -> Flow {
     let ops = t.ops();
-    let dummy = bus_only(ops);
     // Per register and temporary: its inputs, and whether its expression reads SP.
     let mut regs: [Option<(u32, bool)>; 16] = [None; 16];
     let mut uniq: BTreeMap<u32, (u32, bool)> = BTreeMap::new();
@@ -364,9 +369,8 @@ fn flow(t: &Template, addressed: bool) -> Flow {
 }
 
 /// The expression of each output, in the order the P-Code first sets each.
-fn trees(t: &Template) -> Vec<(u8, Tree)> {
+fn trees(t: &Template, dummy: &[bool]) -> Vec<(u8, Tree)> {
     let ops = t.ops();
-    let dummy = bus_only(ops);
     let mut regs: BTreeMap<u32, Tree> = BTreeMap::new();
     let mut uniq: BTreeMap<u32, Tree> = BTreeMap::new();
     let mut out: Vec<(u8, Tree)> = Vec::new();
@@ -692,9 +696,8 @@ fn all(v: &Bits, w: Option<&Bits>) -> BTreeSet<Dep> {
 }
 
 /// The bit rules of a template: each output bit's source bits.
-fn bit_rules(t: &Template) -> Vec<BitRule> {
+fn bit_rules(t: &Template, dummy: &[bool]) -> Vec<BitRule> {
     let ops = t.ops();
-    let dummy = bus_only(ops);
     let mut regs: BTreeMap<u32, Bits> = BTreeMap::new();
     let mut uniq: BTreeMap<u32, Bits> = BTreeMap::new();
     let mut outs: BTreeMap<u8, Bits> = BTreeMap::new();
@@ -897,9 +900,10 @@ fn bit_rules(t: &Template) -> Vec<BitRule> {
 
 fn compile(op: u8) -> Sem {
     let t = Template::of(op);
-    let addressed = flow(t, true);
-    let plain = flow(t, false);
-    let trees = trees(t);
+    let dummy = bus_slots(op);
+    let addressed = flow(t, dummy, true);
+    let plain = flow(t, dummy, false);
+    let trees = trees(t, dummy);
     let role = role(op, t, &plain, &trees);
     let accs = |store: bool| -> Vec<u32> {
         (addressed.accesses.iter())
@@ -916,7 +920,7 @@ fn compile(op: u8) -> Sem {
         vals: plain.outs.iter().map(|(&d, &m)| (d, m)).collect(),
         deps: plain.order.iter().map(|d| (*d, plain.outs[d])).collect(),
         accesses: plain.accesses.clone(),
-        bits: bit_rules(t),
+        bits: bit_rules(t, dummy),
         trees,
         role,
     }

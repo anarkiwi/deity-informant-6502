@@ -2,7 +2,7 @@
 
 [package]
 name = "deity-informant-6502"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "NMOS 6502 and 6510 instruction effects, templates and reference execution"
 license = "Apache-2.0"

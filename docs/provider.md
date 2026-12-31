@@ -9,6 +9,8 @@ The Rust library exposes a packed instruction decoder, the derived semantic tabl
 | Opcode names, lengths and addressing modes | `sem::OPCODES`, `Template::of` | `opcodes`, `isa.template` |
 | Bound operations, control, page penalty and operand provenance | `instantiate_bytes`, `Insn::ctrl`, `Insn::pen` | `isa.lift(memory, pc)` |
 | Register roles, address dependencies and bit rules | `sem::Sem::of` | `provider.semantics(opcode)` |
+| Template dummy cycles | `sem::bus_slots(opcode)` | `isa.bus_roles(opcode, direction)` |
+| Stack and call frames | `encoding` | `call_layout` |
 | Ordered IR operations and access sites | `InstructionEffects::effects(&Nmos, &site, bytes)` | `provider.Nmos.effects(site, data)` |
 | Reference execution | `Cpu::step` on a `Bus` | `provider.Cpu.step` on a bytearray |
 
@@ -22,6 +24,12 @@ site = Site(Address("code", 0xFFFE), "flat", 0)
 jump = Nmos.effects(site, bytes([0x6C, 0xFF, 0x12]))
 assert [a.base.offset for a in jump.accesses if a.direction == "read"] == [0x12FF, 0x1200]
 ```
+
+## Address and transfer layout
+
+Python's `isa.addressing(opcode)` describes the data address, register indices, wrapping modulus and stack transfer count. Its `slots` are ordered data trace roles. The roles include both pointer bytes of an indirect data access and both transfers of a read-modify-write operation. Fetches, stack transfers, dummy cycles and control vectors have no data slots. Use `isa.pointer_pair(opcode, b1, b2, x)` for pointer byte addresses and `isa.stack_addresses(opcode, sp)` for stack addresses in transfer order.
+
+`sem::bus_slots` flags dummy cycles by template operation index. `isa.bus_roles` returns the set of roles for a template's `"read"` or `"write"` operations. A dummy cycle contributes `"bus"`, a value transfer contributes `"data"`, and either direction can contain both. Use the bound instruction effects for the full access sequence, including fetches and expanded control transfers.
 
 ## Projection
 

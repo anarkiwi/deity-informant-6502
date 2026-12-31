@@ -1,5 +1,6 @@
 //! Structural effects for one NMOS instruction on the CPU-visible bus.
 
+use crate::encoding::{CALL, INTERRUPT, PHP, PLP, VECTOR};
 use crate::ir::{c, r, u};
 use crate::{
     ind_hi, instantiate_bytes, reg, sem, Ctrl, Insn, Op, Opc, Slot, Space, Template, Vn,
@@ -120,7 +121,7 @@ impl Projection {
         } else {
             0
         };
-        for (&op, dummy) in ops.iter().zip(sem::bus_only(ops)) {
+        for (&op, &dummy) in ops.iter().zip(sem::bus_slots(code)) {
             if matches!(op.opc, Opc::Load | Opc::Store) {
                 let kind = if dummy {
                     "dummy"
@@ -211,20 +212,20 @@ impl Projection {
                 (Opc::CBranch, taken, NONE, Some(target))
             }
             Ctrl::Jsr(t) => {
-                self.push_word(next.wrapping_sub(1));
+                self.push_word(pc.wrapping_add(CALL.saved));
                 (Opc::Call, c(next, 2), NONE, Some(t))
             }
             Ctrl::Rts | Ctrl::Rti => {
                 let irq = self.ins.ctrl() == Ctrl::Rti;
                 if irq {
-                    self.template(Template::of(0x28).ops(), 0x28);
+                    self.template(Template::of(PLP).ops(), PLP);
                 }
                 let lo = self.pull();
                 let hi = self.pull();
                 let mut target = self.word(lo, hi);
                 if !irq {
                     self.discard(target, NONE);
-                    target = self.temp(Opc::IntAdd, 2, target, c(1, 2));
+                    target = self.temp(Opc::IntAdd, 2, target, c(CALL.bias, 2));
                 }
                 (Opc::Return, target, NONE, None)
             }
@@ -235,10 +236,10 @@ impl Projection {
                         Vn::new(Space::Const, ind_hi(w), 2, Slot::Word),
                     )
                 } else {
-                    self.push_word(pc.wrapping_add(2));
-                    self.template(Template::of(0x08).ops(), 0x08);
+                    self.push_word(pc.wrapping_add(INTERRUPT.saved));
+                    self.template(Template::of(PHP).ops(), PHP);
                     self.emit(Op::new(Opc::Copy, r(reg::I as u16), c(1, 1), NONE), None);
-                    (c(0xfffe, 2), c(0xffff, 2))
+                    (c(VECTOR[0], 2), c(VECTOR[1], 2))
                 };
                 let lo = self.load(low, "pointer-low");
                 let hi = self.load(high, "pointer-high");
