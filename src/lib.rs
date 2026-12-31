@@ -1,6 +1,7 @@
 //! NMOS instruction templates, register effects and reference execution.
 
 pub mod decode;
+pub mod encoding;
 pub mod interp;
 pub mod ir;
 mod templates_gen;

@@ -133,3 +133,48 @@ fn effects_replay_every_opcode() {
         }
     }
 }
+
+#[test]
+fn frame_layout_matches_control_transfers() {
+    use deity_informant_6502::encoding::*;
+    use deity_informant_6502::sem::OPCODES;
+    for (op, mn, mode) in [
+        (LDX_ABS, "LDX", "abs"),
+        (STX_ABS, "STX", "abs"),
+        (TSX, "TSX", "impl"),
+        (TXS, "TXS", "impl"),
+        (PHP, "PHP", "impl"),
+        (PLP, "PLP", "impl"),
+        (RTS, "RTS", "impl"),
+        (JSR, "JSR", "abs"),
+        (BRK, "BRK", "impl"),
+    ] {
+        assert_eq!(OPCODES[op as usize], (mn, mode));
+    }
+    for (op, frame) in [(JSR, CALL), (BRK, INTERRUPT)] {
+        let ins = Nmos.effects(&site(0), &[op, 0, 0]).unwrap();
+        let mut stack = ins.accesses.iter().filter(|a| a.role == "stack");
+        assert_eq!(stack.clone().count(), frame.bytes as usize);
+        let saved = std::array::from_fn(|_| {
+            let access = stack.next().unwrap();
+            assert_eq!(access.direction, Direction::Write);
+            let byte = &ins.operations[access.operation as usize].inputs[1];
+            assert_eq!(byte.space, "c");
+            byte.offset as u8
+        });
+        assert_eq!(u16::from_be_bytes(saved), frame.saved);
+        let transfer = ins.operations.last().unwrap();
+        if transfer.opcode == Opc::Call {
+            assert_eq!(transfer.inputs[0].offset as u16, frame.saved + frame.bias);
+        } else {
+            assert_eq!(frame.bias, 0);
+            let vector: Vec<_> = ins
+                .accesses
+                .iter()
+                .filter(|a| a.role.starts_with("pointer-"))
+                .map(|a| a.address.offset as u16)
+                .collect();
+            assert_eq!(vector, VECTOR);
+        }
+    }
+}
