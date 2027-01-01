@@ -2,7 +2,6 @@
 
 import argparse
 import importlib
-import re
 
 import pytest
 
@@ -43,7 +42,8 @@ def test_install_brings_every_included_source_along(tmp_path):
     dst = tmp_path / "Processors" / "6510" / "data" / "languages"
     assert main(["--install", str(dst)], context=CONTEXT) == 0
     sources = [*dst.glob("*.slaspec"), *dst.glob("*.sinc")]
-    included = {n for f in sources for n in re.findall(r'@include "([^"]+)"', f.read_text())}
+    parts = [part for f in sources for part in f.read_text().split('@include "')[1:]]
+    included = {part.partition('"')[0] for part in parts}
     assert {"6510_alu.sinc", "6510_memory.sinc", "6510_context.sinc"} <= included
     assert all((dst / name).is_file() for name in included)
     assert (dst / "6510_context.sinc").read_text() == CONTEXT
