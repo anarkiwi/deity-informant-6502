@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "deity-informant-6502"
-version = "0.2.3"
+version = "0.2.4"
 description = "NMOS 6502 and 6510 instruction effects, templates and reference execution"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,8 @@ classifiers = ["Operating System :: POSIX :: Linux", "Programming Language :: Ru
 dependencies = ["numpy", "msgspec>=0.19", "deity-informant-ir>=0.1.3,<0.2"]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "black", "pylint", "maturin>=1.9,<2", "pysayme>=0.17", "tqdm", "pypcode"]
+sleigh = ["pypcode"]
+dev = ["deity-informant-6502[sleigh]", "pytest", "pytest-xdist", "pytest-cov", "pytest-timeout", "black", "pylint", "maturin>=1.9,<2", "pysayme>=0.17", "tqdm", "deptry", "import-linter", "pyyaml"]
 
 [project.urls]
 Repository = "https://github.com/anarkiwi/deity-informant-6502"
@@ -74,3 +75,45 @@ vectorize = true
 [tool.pysayme.allow]
 "tools/lifter.py:_sbc_decimal -> tools/lifter.py:_adc_decimal" = "decimal SBC and ADC emit different P-Code (borrows against carries); their op sequences are the generated templates"
 "tools/lifter.py:_asl -> tools/lifter.py:_rol" = "ROL reads the old carry before ASL's carry update; the op sequences are the generated templates"
+
+[tool.importlinter]
+root_package = "deity_informant_6502"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The CPU package imports no lifter, analysis, C emission or other provider and downloads nothing"
+type = "forbidden"
+source_modules = ["deity_informant_6502"]
+forbidden_modules = [
+    "deity_informant",
+    "deity_informant_6809",
+    "deity_informant_68000",
+    "deity_informant_analysis",
+    "deity_informant_emitc",
+    "deity_informant_evidence",
+    "deity_informant_z80",
+    "deity_informant_zcode",
+    "llvm_irbridge",
+    "urllib",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the SLEIGH build runs a host process"
+type = "forbidden"
+source_modules = [
+    "deity_informant_6502._execution",
+    "deity_informant_6502.alu",
+    "deity_informant_6502.call_layout",
+    "deity_informant_6502.execution",
+    "deity_informant_6502.isa",
+    "deity_informant_6502.opcodes",
+    "deity_informant_6502.provider",
+    "deity_informant_6502.sleigh.stock",
+    "deity_informant_6502.vm",
+]
+forbidden_modules = ["subprocess"]
+
+[tool.deptry]
+optional_dependencies_dev_groups = ["dev"]
+
+[tool.boundaries.extras]

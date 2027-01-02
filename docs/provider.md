@@ -43,4 +43,4 @@ Use `step_accesses` for ordered data addresses and write flags with flat memory.
 
 ## Execution services
 
-The optional Rust feature `execution` enables the native Jennings runner, transition kernels, orbit checks and access tracing. Python wheels include the native bindings under `deity_informant_6502._execution`. The decoder needs no Python Jennings installation. The `vm` module implements the P-Code VM, and `sleigh` builds the language specification using Ghidra or pypcode.
+The optional Rust feature `execution` enables the native Jennings runner, transition kernels, orbit checks and access tracing. Python wheels include the native bindings under `deity_informant_6502.execution`. The decoder needs no Python Jennings installation. The `vm` module implements the P-Code VM, and `sleigh` builds the language specification using Ghidra or, with the `sleigh` extra, pypcode.

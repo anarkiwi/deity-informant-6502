@@ -6,7 +6,7 @@ import json
 import pytest
 
 import compare_provider
-from deity_informant_6502 import _native, isa
+from deity_informant_6502 import _execution, _native, execution, isa
 
 
 def test_reference_snapshot(tmp_path, capsys):
@@ -18,6 +18,14 @@ def test_reference_snapshot(tmp_path, capsys):
     )
     compare_provider.main(["compare", str(path), str(path)])
     assert "256 opcodes matched across 4 cases" in capsys.readouterr().out
+
+
+def test_execution_exports_every_native_service():
+    names = {name for name in dir(_native._execution) if not name.startswith("_")}
+    assert set(execution.__all__) == set(_execution.__all__) == names
+    for name in names:
+        assert getattr(execution, name) is getattr(_execution, name)
+        assert getattr(execution, name) is getattr(_native._execution, name)
 
 
 def test_compare_locates_bus_difference(tmp_path, capsys):
