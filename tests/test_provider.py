@@ -2,6 +2,8 @@
 
 import pytest
 import deity_informant_ir as ir
+from deity_informant_ir.provider import Truncated
+from deity_informant_ir.testing import conform
 from deity_informant_6502 import isa
 from deity_informant_6502.provider import Nmos, semantics
 
@@ -81,7 +83,7 @@ def test_wrap_and_stack():
 
 @pytest.mark.parametrize("data", [b"", b"\xa9", b"\x20\x04"])
 def test_truncation(data):
-    with pytest.raises(ValueError):
+    with pytest.raises(Truncated):
         Nmos.effects(SITE, data)
 
 
@@ -90,13 +92,21 @@ def test_invalid_address():
         Nmos.effects(ir.Site(ir.Address("code", 65536), "rom", 1), b"\x60")
 
 
-def test_provider_facts():
-    """The base carries the register file, the longest encoding and the address width."""
-    assert isinstance(Nmos(), ir.Provider)
-    assert Nmos.register_bytes == 16 and Nmos.address_bits == 16
-    assert Nmos.scalar_temporaries and Nmos.name == "6502"
-    absolute = bytes((0xAD, 0x34, 0x12))
-    assert len(absolute) == Nmos.fetch_bytes
-    Nmos.effects(SITE, absolute)
-    with pytest.raises(ValueError):
-        Nmos.effects(SITE, absolute[:-1])
+def _encodings(jam):
+    """Each opcode that is, or is not, a JAM, with operands at the end of a page."""
+    for opcode in range(256):
+        if (semantics(opcode)["kind"] == "Jam") == jam:
+            yield bytes((opcode, 255, 255)[: isa.length(opcode)])
+
+
+def test_conformance():
+    seen = conform(Nmos, _encodings(False))
+    assert {"LOAD", "STORE", "CALL", "RETURN", "BRANCHIND", "CBRANCH"} <= set(seen)
+    assert Nmos.scalar_temporaries and Nmos.register_bytes == 16
+
+
+@pytest.mark.parametrize("data", list(_encodings(True)), ids=bytes.hex)
+def test_jam_is_external(data):
+    """A JAM halts through CALLOTHER, which the contract reserves and the suite refuses."""
+    with pytest.raises(NotImplementedError, match="external operation"):
+        conform(Nmos, [data])
