@@ -14,7 +14,7 @@ The Rust library exposes a packed instruction decoder, the derived semantic tabl
 | Ordered IR operations and access sites | `InstructionEffects::effects(&Nmos, &site, bytes)` | `provider.Nmos.effects(site, data)` |
 | Reference execution | `Cpu::step` on a `Bus` | `provider.Cpu.step` on a bytearray |
 
-The input to `effects` begins at the opcode. Supply the following operand bytes in fetch order, including bytes at the start of memory if the instruction wraps. A truncated instruction or PC outside the address space fails. Trailing bytes are ignored. Use a distinct site variant for each decoded form at a PC in a given mapping.
+The input to `effects` begins at the opcode. Supply the following operand bytes in fetch order, including bytes at the start of memory if the instruction wraps. A truncated instruction fails, in Python with the IR's `Truncated`, as does a PC outside the address space. Trailing bytes are ignored. Use a distinct site variant for each decoded form at a PC in a given mapping.
 
 ```python
 from deity_informant_ir import Address, Site
