@@ -88,3 +88,15 @@ def test_truncation(data):
 def test_invalid_address():
     with pytest.raises(ValueError, match="PC"):
         Nmos.effects(ir.Site(ir.Address("code", 65536), "rom", 1), b"\x60")
+
+
+def test_provider_facts():
+    """The base carries the register file, the longest encoding and the address width."""
+    assert isinstance(Nmos(), ir.Provider)
+    assert Nmos.register_bytes == 16 and Nmos.address_bits == 16
+    assert Nmos.scalar_temporaries and Nmos.name == "6502"
+    absolute = bytes((0xAD, 0x34, 0x12))
+    assert len(absolute) == Nmos.fetch_bytes
+    Nmos.effects(SITE, absolute)
+    with pytest.raises(ValueError):
+        Nmos.effects(SITE, absolute[:-1])
